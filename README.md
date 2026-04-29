@@ -1,4 +1,4 @@
-🇮🇳 Chunaav AI Assistant
+Chunaav AI Assistant
 
 Chunaav AI is an intelligent, multi-agent AI platform designed to simplify the election process for citizens through interactive guidance, personalized journeys, and real-time assistance.
 
