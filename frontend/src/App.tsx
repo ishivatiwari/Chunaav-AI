@@ -36,11 +36,12 @@ function App() {
           {/* Language Toggle */}
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 bg-slate-100 rounded-full px-3 py-1.5">
-              <Globe className="w-4 h-4 text-slate-500" />
+              <Globe className="w-4 h-4 text-slate-500" aria-hidden="true" />
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 className="bg-transparent text-slate-700 text-sm font-medium outline-none cursor-pointer"
+                aria-label="Select Language"
               >
                 <option value="en">English</option>
                 <option value="hi">हिंदी</option>
@@ -50,7 +51,7 @@ function App() {
         </div>
       </nav>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-8" role="main">
 
         {/* Hero Section */}
         <AnimatePresence>
@@ -69,11 +70,11 @@ function App() {
                 transition={{ delay: 0.1 }}
                 className="inline-flex items-center gap-2 bg-saffron-50 border border-saffron-200 text-saffron-700 text-xs font-semibold px-4 py-1.5 rounded-full mb-6"
               >
-                <Shield className="w-3.5 h-3.5" />
+                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                 Powered by Gemini AI · Non-partisan · Educational
               </motion.div>
 
-              <motion.h2
+              <motion.h1
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.15 }}
@@ -83,7 +84,7 @@ function App() {
                 <span style={{ background: 'linear-gradient(to right, #f97316, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                   {heroText.highlight}
                 </span>
-              </motion.h2>
+              </motion.h1>
 
               <motion.p
                 initial={{ opacity: 0, y: 10 }}
@@ -100,6 +101,7 @@ function App() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.25 }}
                 className="flex justify-center gap-8 mb-10"
+                aria-label="Election Statistics"
               >
                 {[
                   { num: '96.8Cr+', label: 'Registered Voters' },
@@ -122,6 +124,7 @@ function App() {
                 onClick={() => setStarted(true)}
                 className="inline-flex items-center gap-2 text-white font-bold text-lg px-8 py-4 rounded-2xl shadow-lg cursor-pointer transition-all"
                 style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)', boxShadow: '0 8px 32px rgba(249,115,22,0.35)' }}
+                aria-label={heroText.cta}
               >
                 {heroText.cta}
               </motion.button>
@@ -135,9 +138,11 @@ function App() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             className="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6"
+            role="region"
+            aria-label="Voting Journey Progress"
           >
             <div className="text-center mb-1">
-              <h3 className="text-base font-semibold text-slate-700">Your Voting Journey</h3>
+              <h2 className="text-base font-semibold text-slate-700">Your Voting Journey</h2>
               <p className="text-xs text-slate-400 mt-0.5">Step {currentStep + 1} of 4 — {['Check Eligibility', 'Register to Vote', 'Prepare Documents', 'Cast Your Vote'][currentStep]}</p>
             </div>
             <JourneyStepper />

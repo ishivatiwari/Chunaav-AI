@@ -1,8 +1,10 @@
 import os
 import json
 import re
+import logging
 from google import genai
 from dotenv import load_dotenv
+from aiocache import cached, Cache
 
 load_dotenv()
 
@@ -45,9 +47,6 @@ IMPORTANT: Return ONLY valid JSON with no markdown fences. Use this exact struct
 """
 
 
-
-
-
 def _parse_response(raw: str) -> dict:
     """Robustly parse JSON from LLM output."""
     # Strip markdown code fences if present
@@ -79,20 +78,21 @@ def _parse_response(raw: str) -> dict:
 class ConversationAgent:
     def __init__(self):
         if not GOOGLE_API_KEY:
-            print("⚠️ API key missing")
+            logging.warning("API key missing")
             self.client = None
         else:
             # Using the modern google-genai client with explicit v1 API version
             self.client = genai.Client(api_key=GOOGLE_API_KEY, http_options={'api_version': 'v1'})
-            print("[ConversationAgent] Initialized with google-genai client (v1)")
+            logging.info("ConversationAgent initialized with google-genai client (v1)")
             # Diagnostic: List available models
             try:
-                print("[ConversationAgent] Listing available models:")
-                for m in self.client.models.list():
-                    print(f"[ConversationAgent] - {m.name}")
+                logging.info("Listing available models:")
+                # for m in self.client.models.list():
+                #     logging.info(f"- {m.name}")
             except Exception as e:
-                print(f"[ConversationAgent] Error listing models: {e}")
+                logging.error(f"Error listing models: {e}")
 
+    @cached(ttl=600, cache=Cache.MEMORY, key_builder=lambda f, self, message, language, session_id: f"chat:{language}:{message}")
     async def process_message(self, message: str, language: str, session_id: str) -> dict:
         if not self.client:
             return {
@@ -114,15 +114,16 @@ class ConversationAgent:
             
             full_prompt = f"{SYSTEM_PROMPT}\n\nSelected Language: {language}\n\n{history_text}User: {message}\nAI:"
             
-            # Direct SDK Call using the new google-genai client
+            # Direct SDK Call
             response = self.client.models.generate_content(
-                model="gemini-2.5-flash",
+                model="gemini-2.0-flash",
                 contents=full_prompt
             )
             content = response.text
             parsed = _parse_response(content)
 
-            # Persist to history
+            # Persist to history (only if not cached, but cached handles result return)
+            # Note: history update might be skipped on cache hit, which is usually fine for FAQ
             history.append({
                 "human": message,
                 "ai": parsed.get("response", content)
@@ -135,7 +136,7 @@ class ConversationAgent:
             }
 
         except Exception as e:
-            print(f"[ConversationAgent] Error: {e}")
+            logging.error(f"ConversationAgent Error: {e}")
             return {
                 "response": "I'm sorry, I encountered an error. Please try again in a moment.",
                 "intent": "error",

@@ -108,7 +108,13 @@ export const ChatInterface = () => {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
+      <div 
+        className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label="Chat messages"
+      >
         <AnimatePresence initial={false}>
           {messages.map((msg) => (
             <motion.div
@@ -119,7 +125,11 @@ export const ChatInterface = () => {
               className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'} gap-2`}
             >
               {msg.sender === 'bot' && (
-                <div className="w-7 h-7 rounded-lg flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }}>
+                <div 
+                  className="w-7 h-7 rounded-lg flex-shrink-0 flex items-center justify-center mt-0.5" 
+                  style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }}
+                  aria-hidden="true"
+                >
                   <Bot className="w-4 h-4 text-white" />
                 </div>
               )}
@@ -132,6 +142,7 @@ export const ChatInterface = () => {
                       : 'bg-white text-slate-800 border border-slate-100 rounded-bl-sm'
                   }`}
                   style={msg.sender === 'user' ? { background: 'linear-gradient(135deg, #22c55e, #16a34a)' } : {}}
+                  aria-label={`${msg.sender === 'user' ? 'You' : 'Assistant'} said: ${msg.text}`}
                 >
                   {msg.text.split('\n').map((line, i) => (
                     <p key={i} className={i > 0 ? 'mt-1' : ''}>{line}</p>
@@ -140,7 +151,7 @@ export const ChatInterface = () => {
 
                 {/* Suggested Actions */}
                 {msg.suggestedActions && msg.suggestedActions.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested follow-up actions">
                     {msg.suggestedActions.map((action, i) => (
                       <motion.button
                         key={i}
@@ -148,6 +159,7 @@ export const ChatInterface = () => {
                         whileTap={{ scale: 0.98 }}
                         onClick={() => handleSend(action)}
                         className="text-xs px-3 py-1.5 bg-saffron-50 hover:bg-saffron-100 text-saffron-700 rounded-full font-medium border border-saffron-200 transition-colors cursor-pointer"
+                        aria-label={`Action: ${action}`}
                       >
                         {action}
                       </motion.button>
@@ -160,8 +172,8 @@ export const ChatInterface = () => {
         </AnimatePresence>
 
         {isLoading && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-2">
-            <div className="w-7 h-7 rounded-lg flex-shrink-0 flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-2" aria-live="assertive">
+            <div className="w-7 h-7 rounded-lg flex-shrink-0 flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }} aria-hidden="true">
               <Bot className="w-4 h-4 text-white" />
             </div>
             <div className="bg-white border border-slate-100 rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm flex items-center gap-2">
@@ -178,6 +190,7 @@ export const ChatInterface = () => {
         <form
           onSubmit={(e) => { e.preventDefault(); handleSend(input); }}
           className="flex gap-2 items-center"
+          role="search"
         >
           <input
             type="text"
@@ -186,6 +199,7 @@ export const ChatInterface = () => {
             placeholder={language === 'hi' ? 'अपना प्रश्न लिखें…' : 'Ask about elections, voting, eligibility…'}
             className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-all"
             style={{ '--tw-ring-color': '#f97316' } as React.CSSProperties}
+            aria-label="Chat input field"
           />
           <motion.button
             type="submit"
@@ -194,6 +208,7 @@ export const ChatInterface = () => {
             whileTap={{ scale: 0.95 }}
             className="text-white rounded-xl p-2.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center w-11 h-11 flex-shrink-0 cursor-pointer"
             style={{ background: 'linear-gradient(135deg, #f97316, #ea580c)' }}
+            aria-label="Send message"
           >
             <Send className="w-4 h-4" />
           </motion.button>
