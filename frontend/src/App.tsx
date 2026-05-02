@@ -8,7 +8,7 @@ import { Globe, Vote, ChevronDown, Shield } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 function App() {
-  const { language, setLanguage, currentStep } = useStore();
+  const { language, setLanguage, currentStep, isAuthenticated, user, login, logout } = useStore();
   const [started, setStarted] = useState(false);
 
   const heroText = language === 'hi'
@@ -33,8 +33,8 @@ function App() {
             </div>
           </div>
 
-          {/* Language Toggle */}
-          <div className="flex items-center gap-3">
+          {/* Auth & Language */}
+          <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 bg-slate-100 rounded-full px-3 py-1.5">
               <Globe className="w-4 h-4 text-slate-500" aria-hidden="true" />
               <select
@@ -47,6 +47,38 @@ function App() {
                 <option value="hi">हिंदी</option>
               </select>
             </div>
+
+            <AnimatePresence mode="wait">
+              {!isAuthenticated ? (
+                <motion.button
+                  key="login"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  onClick={() => login({ name: 'Demo User', email: 'demo@example.com', picture: '' })}
+                  className="hidden md:flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold px-4 py-1.5 rounded-full shadow-sm transition-all cursor-pointer"
+                  aria-label="Sign in with Google"
+                >
+                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-4 h-4" alt="" />
+                  Sign in
+                </motion.button>
+              ) : (
+                <motion.div
+                  key="user"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="flex items-center gap-3"
+                >
+                  <div className="hidden md:block text-right">
+                    <p className="text-xs font-bold text-slate-700">{user?.name}</p>
+                    <button onClick={logout} className="text-[10px] text-red-500 hover:underline cursor-pointer">Logout</button>
+                  </div>
+                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-500 border border-slate-300">
+                    DU
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </nav>

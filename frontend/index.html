@@ -4,14 +4,58 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Chunaav AI - Your personal AI-powered guide for Indian Elections. Check eligibility, register to vote, and prepare for the polling booth." />
-    <meta name="keywords" content="election assistant, india elections, voting guide, voter registration, chunaav ai" />
-    <meta name="author" content="Chunaav AI Team" />
+    
+    <!-- SEO Meta Tags -->
     <title>Chunaav AI | Smart Election Assistant for India</title>
+    <meta name="description" content="Chunaav AI - Your personal AI-powered guide for Indian Elections. Check eligibility, register to vote, and prepare for the polling booth with confidence." />
+    <meta name="keywords" content="election assistant, india elections, voting guide, voter registration, chunaav ai, NVSP, Form 6, voter helpline" />
+    <meta name="author" content="Chunaav AI Team" />
+    <meta name="robots" content="index, follow" />
+    
+    <!-- Google Search Console Verification -->
+    <meta name="google-site-verification" content="replace-with-actual-verification-code" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://chunaav-ai.app/" />
+    <meta property="og:title" content="Chunaav AI | Smart Election Assistant for India" />
+    <meta property="og:description" content="Empowering Indian citizens with AI-driven election guidance. Navigate registration and voting with ease." />
+    <meta property="og:image" content="https://chunaav-ai.app/og-image.png" />
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://chunaav-ai.app/" />
+    <meta property="twitter:title" content="Chunaav AI | Smart Election Assistant for India" />
+    <meta property="twitter:description" content="Empowering Indian citizens with AI-driven election guidance. Navigate registration and voting with ease." />
+    <meta property="twitter:image" content="https://chunaav-ai.app/og-image.png" />
+
+    <!-- Google Fonts Preconnect & Optimized Loading -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-XXXXXXXXXX');
+    </script>
   </head>
   <body>
-    <div id="root" aria-hidden="false"></div>
+    <!-- Skip to content link for accessibility -->
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-blue-600 text-white px-4 py-2 rounded-md z-50">
+      Skip to content
+    </a>
+    
+    <div id="root" aria-live="polite"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript>
+      <div style="padding: 20px; text-align: center;">
+        <h1>JavaScript Required</h1>
+        <p>Please enable JavaScript to use Chunaav AI.</p>
+      </div>
+    </noscript>
   </body>
 </html>

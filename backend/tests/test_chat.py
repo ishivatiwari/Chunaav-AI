@@ -31,4 +31,4 @@ async def test_chat_empty_message(client):
         "/api/chat/",
         json={"message": "", "language": "en"}
     )
-    assert response.status_code == 200 # Based on current implementation
+    assert response.status_code == 422

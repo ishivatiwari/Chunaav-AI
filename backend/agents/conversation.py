@@ -2,16 +2,25 @@ import os
 import json
 import re
 import logging
+import asyncio
+from typing import List, Dict, Any, Optional
 from google import genai
+from google.genai.errors import ClientError
 from dotenv import load_dotenv
 from aiocache import cached, Cache
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from lib.gcp_services import gcp_manager
 
+# Load environment variables
 load_dotenv()
 
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
+# Configuration
+GOOGLE_API_KEY = gcp_manager.get_secret("GOOGLE_API_KEY") or os.getenv("GOOGLE_API_KEY", "")
+PRIMARY_MODEL = "gemini-2.5-flash"
+FALLBACK_MODEL = "gemini-2.0-flash"
 
 # In-memory per-session conversation history
-session_histories: dict[str, list[dict]] = {}
+session_histories: Dict[str, List[Dict[str, str]]] = {}
 
 SYSTEM_PROMPT = """You are Chunaav AI, an intelligent, helpful, and friendly election assistant for Indian citizens.
 Your role is to guide users through the Indian election process: checking eligibility, registering to vote, preparing required documents, and understanding how to cast their vote.
@@ -22,113 +31,103 @@ Language rule:
 - If the user's selected language is "hi" (Hindi), respond entirely in Hindi using Devanagari script.
 - Otherwise, respond in English.
 
-Intent classification — pick ONE of these intents that best matches the user's message:
-- "eligibility": age (18+), citizenship, residency requirements to vote
-- "registration": how to register, Form 6, NVSP portal, Voter Helpline 1950
-- "documents": what ID proofs are accepted at the polling booth (Voter ID, Aadhaar, PAN, etc.)
-- "timeline": election dates, registration deadlines, result dates
-- "voting_process": how to cast a vote (EVM, VVPAT, polling booth procedure)
-- "general": greetings, off-topic, unclear queries
+Intent classification — pick ONE: "eligibility", "registration", "documents", "timeline", "voting_process", "general"
 
-Suggested actions — provide exactly 2-3 short follow-up questions or clickable actions.
-
-Key facts to use:
-- Eligibility: Indian citizen, 18+ years, resident of constituency
-- Registration: Form 6 on NVSP portal (voters.eci.gov.in), helpline 1950
-- Documents at booth: Voter ID (EPIC), or any of: Aadhaar, PAN, Passport, Driving License, Job card, Bank passbook
-- EVM use: Press button next to candidate name → beep confirms + VVPAT slip shown for 7 seconds
-
-IMPORTANT: Return ONLY valid JSON with no markdown fences. Use this exact structure:
+IMPORTANT: Return ONLY valid JSON with no markdown fences.
 {
     "response": "Your full response here.",
     "intent": "one_of_the_intents_above",
-    "suggested_actions": ["Action 1", "Action 2", "Action 3"]
+    "suggested_actions": ["Action 1", "Action 2"]
 }
 """
 
-
-def _parse_response(raw: str) -> dict:
+def _parse_response(raw: str) -> Dict[str, Any]:
     """Robustly parse JSON from LLM output."""
-    # Strip markdown code fences if present
     text = re.sub(r"^```(?:json)?\s*", "", raw.strip())
     text = re.sub(r"\s*```$", "", text)
-
-    # Try direct JSON parse
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        pass
-
-    # Fallback: extract first JSON object via regex
-    match = re.search(r"\{[\s\S]*\}", text)
-    if match:
-        try:
-            return json.loads(match.group())
-        except json.JSONDecodeError:
-            pass
-
-    # Last resort: return raw text as response
+        match = re.search(r"\{[\s\S]*\}", text)
+        if match:
+            try:
+                return json.loads(match.group())
+            except json.JSONDecodeError:
+                pass
     return {
         "response": raw.strip(),
         "intent": "general",
-        "suggested_actions": ["Check Eligibility", "How to Register", "Documents Required"]
+        "suggested_actions": ["Check Eligibility", "How to Register"]
     }
 
-
 class ConversationAgent:
+    """Agent for handling election-related conversations with model fallback and aggressive rate limit handling."""
+    
     def __init__(self):
         if not GOOGLE_API_KEY:
-            logging.warning("API key missing")
+            logging.error("GOOGLE_API_KEY missing")
             self.client = None
         else:
-            # Using the modern google-genai client with explicit v1 API version
-            self.client = genai.Client(api_key=GOOGLE_API_KEY, http_options={'api_version': 'v1'})
-            logging.info("ConversationAgent initialized with google-genai client (v1)")
-            # Diagnostic: List available models
             try:
-                logging.info("Listing available models:")
-                # for m in self.client.models.list():
-                #     logging.info(f"- {m.name}")
+                self.client = genai.Client(api_key=GOOGLE_API_KEY, http_options={'api_version': 'v1'})
+                logging.info("ConversationAgent initialized with GenAI client")
             except Exception as e:
-                logging.error(f"Error listing models: {e}")
+                logging.error(f"Failed to initialize GenAI client: {e}")
+                self.client = None
+
+    @retry(
+        stop=stop_after_attempt(2),
+        wait=wait_exponential(multiplier=2, min=4, max=15),
+        retry=retry_if_exception_type(ClientError),
+        reraise=True
+    )
+    def _call_gemini_safe(self, model: str, full_prompt: str) -> Any:
+        """Helper to call Gemini with retry logic."""
+        return self.client.models.generate_content(model=model, contents=full_prompt)
 
     @cached(ttl=600, cache=Cache.MEMORY, key_builder=lambda f, self, message, language, session_id: f"chat:{language}:{message}")
-    async def process_message(self, message: str, language: str, session_id: str) -> dict:
+    async def process_message(self, message: str, language: str, session_id: str) -> Dict[str, Any]:
         if not self.client:
-            return {
-                "response": "API key not configured. Please set GOOGLE_API_KEY in the backend .env file.",
-                "intent": "error",
-                "suggested_actions": []
-            }
+            return {"response": "AI assistant unavailable. Config error.", "intent": "error", "suggested_actions": []}
 
         if session_id not in session_histories:
             session_histories[session_id] = []
-
         history = session_histories[session_id]
 
         try:
-            # Construct the full prompt including history and system prompt
-            history_text = ""
-            for turn in history[-8:]:
-                history_text += f"User: {turn['human']}\nAI: {turn['ai']}\n"
+            # Minimal history to save tokens and avoid quota issues
+            history_text = "".join([f"User: {t['human']}\nAI: {t['ai']}\n" for t in history[-3:]])
+            full_prompt = f"{SYSTEM_PROMPT}\n\nLanguage: {language}\n\n{history_text}User: {message}\nAI:"
             
-            full_prompt = f"{SYSTEM_PROMPT}\n\nSelected Language: {language}\n\n{history_text}User: {message}\nAI:"
-            
-            # Direct SDK Call
-            response = self.client.models.generate_content(
-                model="gemini-2.0-flash",
-                contents=full_prompt
-            )
+            response = None
+            try:
+                # Try primary model
+                logging.info(f"Attempting primary model: {PRIMARY_MODEL}")
+                response = self._call_gemini_safe(PRIMARY_MODEL, full_prompt)
+            except ClientError as e:
+                if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                    logging.warning(f"Primary model {PRIMARY_MODEL} rate limited. Falling back to {FALLBACK_MODEL}")
+                    try:
+                        # Fallback to secondary model
+                        response = self._call_gemini_safe(FALLBACK_MODEL, full_prompt)
+                    except ClientError as fe:
+                        if "429" in str(fe) or "RESOURCE_EXHAUSTED" in str(fe):
+                            return {
+                                "response": "The election service is experiencing very high traffic right now. Please try again in 30 seconds. Your participation is important!",
+                                "intent": "rate_limit",
+                                "suggested_actions": ["Wait 30s", "Check Eligibility"]
+                            }
+                        raise fe
+                else:
+                    raise e
+
+            if not response or not response.text:
+                raise ValueError("Empty response from AI")
+                
             content = response.text
             parsed = _parse_response(content)
 
-            # Persist to history (only if not cached, but cached handles result return)
-            # Note: history update might be skipped on cache hit, which is usually fine for FAQ
-            history.append({
-                "human": message,
-                "ai": parsed.get("response", content)
-            })
-
+            history.append({"human": message, "ai": parsed.get("response", content)})
             return {
                 "response": parsed.get("response", ""),
                 "intent": parsed.get("intent", "general"),
@@ -138,10 +137,9 @@ class ConversationAgent:
         except Exception as e:
             logging.error(f"ConversationAgent Error: {e}")
             return {
-                "response": "I'm sorry, I encountered an error. Please try again in a moment.",
+                "response": "I'm sorry, I'm currently unable to process your request. Please try again later.",
                 "intent": "error",
-                "suggested_actions": ["Check Eligibility", "How to Register"]
+                "suggested_actions": ["Try again"]
             }
-
 
 chat_agent = ConversationAgent()
